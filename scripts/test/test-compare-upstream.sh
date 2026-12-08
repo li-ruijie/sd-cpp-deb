@@ -137,7 +137,8 @@ tree_of "$work/static" "${split_run/-DGGML_NATIVE=OFF/-DGGML_NATIVE=OFF -DOPENSS
 zip_of "$work/up-openssl.zip" sd-cli sd-server libggml-base.so libggml-vulkan.so ggml.txt openssl.txt
 run "upstream's static OpenSSL flag and openssl.txt are excluded" 0 \
     "$work/ours.zip" "$work/up-openssl.zip" "$work/static"
-tree_of "$work/staticoff" "${split_run/-DGGML_NATIVE=OFF/-DGGML_NATIVE=OFF -DOPENSSL_USE_STATIC_LIBS=FALSE}" \
+static_off=-DOPENSSL_USE_STATIC_LIBS=FALSE
+tree_of "$work/staticoff" "${split_run/-DGGML_NATIVE=OFF/-DGGML_NATIVE=OFF $static_off}" \
     ggml examples/server/frontend thirdparty/libwebp
 run "another value of the excluded flag fails" 1 "$work/ours.zip" "$work/upstream.zip" "$work/staticoff"
 names "it names that value" "-DOPENSSL_USE_STATIC_LIBS=FALSE"
