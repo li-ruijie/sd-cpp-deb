@@ -129,6 +129,19 @@ run "a flag only upstream sets on a continuation line fails" 1 \
     "$work/ours.zip" "$work/upstream.zip" "$work/splitnew"
 names "it names the flag on the continuation line" "-DSD_NEW_FEATURE=ON"
 
+# Upstream links OpenSSL statically from master-1203 and ships its terms as
+# openssl.txt. The build here links the system library instead, so both are
+# excluded, and only that exact flag is.
+tree_of "$work/static" "${split_run/-DGGML_NATIVE=OFF/-DGGML_NATIVE=OFF -DOPENSSL_USE_STATIC_LIBS=TRUE}" \
+    ggml examples/server/frontend thirdparty/libwebp
+zip_of "$work/up-openssl.zip" sd-cli sd-server libggml-base.so libggml-vulkan.so ggml.txt openssl.txt
+run "upstream's static OpenSSL flag and openssl.txt are excluded" 0 \
+    "$work/ours.zip" "$work/up-openssl.zip" "$work/static"
+tree_of "$work/staticoff" "${split_run/-DGGML_NATIVE=OFF/-DGGML_NATIVE=OFF -DOPENSSL_USE_STATIC_LIBS=FALSE}" \
+    ggml examples/server/frontend thirdparty/libwebp
+run "another value of the excluded flag fails" 1 "$work/ours.zip" "$work/upstream.zip" "$work/staticoff"
+names "it names that value" "-DOPENSSL_USE_STATIC_LIBS=FALSE"
+
 tree_of "$work/nojob" "          echo no configure line here" ggml
 run "a Vulkan job with no configure line fails" 1 "$work/ours.zip" "$work/upstream.zip" "$work/nojob" \
     "$flags" ggml

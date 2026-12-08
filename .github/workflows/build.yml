@@ -214,7 +214,12 @@ jobs:
     # Each held in one place, so the compile and compare-upstream.sh read the
     # same value. The flags are upstream's Linux Vulkan configure line, and the
     # submodules every one that build compiles. Word splitting passes $ORIGIN
-    # to CMake literally, which upstream achieves by quoting it.
+    # to CMake literally, which upstream achieves by quoting it. Upstream's
+    # -DOPENSSL_USE_STATIC_LIBS=TRUE is the one flag left out, so sd-cli and
+    # sd-server link the system OpenSSL, as compare-upstream.sh records.
+    # CMAKE_REQUIRE_FIND_PACKAGE_OpenSSL turns a missing OpenSSL into a
+    # configure error, where upstream's CMake would only warn and build both
+    # tools without HTTPS downloads.
     env:
       CONFIGURE_FLAGS: >-
         -DSD_BUILD_SHARED_LIBS=ON
@@ -225,6 +230,8 @@ jobs:
         -DGGML_CPU_ALL_VARIANTS=ON
         -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON
         -DCMAKE_INSTALL_RPATH=$ORIGIN
+        -DSD_OPENSSL=ON
+        -DCMAKE_REQUIRE_FIND_PACKAGE_OpenSSL=TRUE
       SUBMODULES: >-
         ggml
         examples/server/frontend
@@ -234,14 +241,14 @@ jobs:
       - name: Install build dependencies
         run: |
           # Before checkout, which needs git present or it falls back to a REST
-          # download. libvulkan-dev, glslc, and spirv-headers are what
-          # upstream's own Linux Vulkan job installs. binutils supplies readelf
-          # for the floor and linkage checks, and curl fetches upstream's
-          # archive for the comparison.
+          # download. libvulkan-dev, glslc, spirv-headers, and libssl-dev are
+          # what upstream's own Linux Vulkan job installs. binutils supplies
+          # readelf for the floor and linkage checks, and curl fetches
+          # upstream's archive for the comparison.
           apt-get update
           apt-get install -y --no-install-recommends \
             build-essential git ca-certificates cmake zip unzip xz-utils \
-            binutils curl libvulkan-dev glslc spirv-headers
+            binutils curl libvulkan-dev glslc spirv-headers libssl-dev
 
       - name: Checkout this repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
@@ -320,7 +327,9 @@ jobs:
           # Depends is derived from measurement, so it has to be rechecked
           # against measurement or it silently goes stale. Everything the
           # payload links beyond the bundled objects and the C and C++ runtimes
-          # must be covered by a Depends entry, and libgomp1 is the only one.
+          # must be covered by a Depends entry. libgomp1 covers libgomp, and
+          # libssl3t64 covers libssl and libcrypto, which sd-cli and sd-server
+          # link for HTTPS downloads.
           needed=$(while read -r f; do
                      # Ships in sd-cpp-vulkan, which declares libvulkan1.
                      [ "${f##*/}" = libggml-vulkan.so ] && continue
@@ -331,7 +340,7 @@ jobs:
 
           known='^(libstable-diffusion|libggml|libggml-base|libwebp|libwebpmux'
           known="$known"'|libwebpdemux|libwebm|libsharpyuv|libc|libm|libdl|libpthread|librt'
-          known="$known"'|libstdc\+\+|libgcc_s|ld-linux-x86-64|libgomp)\.so'
+          known="$known"'|libstdc\+\+|libgcc_s|ld-linux-x86-64|libgomp|libssl|libcrypto)\.so'
 
           unexpected=$(printf '%s\n' "$needed" | grep -vE "$known" || true)
           if [ -n "$unexpected" ]; then
@@ -342,9 +351,11 @@ jobs:
             exit 1
           fi
 
-          printf '%s\n' "$needed" | grep -q '^libgomp\.so' || {
-            echo "::error::libgomp is no longer linked, so Depends is stale"
-            exit 1; }
+          for lib in libgomp libssl libcrypto; do
+            printf '%s\n' "$needed" | grep -q "^$lib\.so" || {
+              echo "::error::$lib is no longer linked, so Depends is stale"
+              exit 1; }
+          done
           echo "every linked library is covered by Depends"
 
       - name: Pack the archive
@@ -780,10 +791,12 @@ jobs:
           # diffutils supplies cmp, which package-base.sh uses to prove the
           # duplicate library copies really are identical before collapsing
           # them to symlinks, and which the diversion test compares with.
-          # binutils supplies readelf for the smoke test.
+          # binutils supplies readelf for the smoke test. libssl3t64 is a
+          # Depends of sd-cpp, which dpkg -i below does not resolve, and which
+          # sd-cli needs to load.
           apt-get update
           apt-get install -y --no-install-recommends \
-            binutils diffutils dpkg unzip
+            binutils diffutils dpkg unzip libssl3t64
 
       - name: Checkout this repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1

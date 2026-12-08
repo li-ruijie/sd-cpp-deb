@@ -63,6 +63,12 @@ printf '%s' "$ctrl" | grep -q 'libc6 (>= 2.38)' \
     && ok "declares the glibc floor" || bad "declares the glibc floor"
 printf '%s' "$ctrl" | grep -q 'libstdc++6 (>= 13.1)' \
     && ok "declares the libstdc++ floor" || bad "declares the libstdc++ floor"
+# sd-cli and sd-server link the system OpenSSL for HTTPS downloads, and verify
+# certificates against the store ca-certificates fills.
+printf '%s' "$ctrl" | grep -E '^Depends:' | grep -q 'libssl3t64' \
+    && ok "depends on libssl3t64" || bad "depends on libssl3t64"
+printf '%s' "$ctrl" | grep -qE '^Recommends: ca-certificates$' \
+    && ok "recommends ca-certificates" || bad "recommends ca-certificates"
 # dpkg-deb leaves this unset unless the script computes it, and apt then
 # reports no disk usage before installing.
 size=$(printf '%s' "$ctrl" | awk '/^Installed-Size:/{print $2}')

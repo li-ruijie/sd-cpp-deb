@@ -41,7 +41,14 @@ done
 # start-server.sh and start-server.bat look for sd-server and a models
 # directory beside themselves, which suits an unpacked folder and not
 # /usr/lib/sd-cpp, so the build here leaves them out of the archive.
-excluded_files='start-server.sh start-server.bat'
+#
+# From master-1203 upstream links OpenSSL statically into sd-cli and sd-server
+# and ships its terms as openssl.txt. The build here links the system library
+# instead, so security updates from Debian reach the package without a rebuild.
+# The package depends on libssl3t64, which carries its own copyright file, and
+# so the static flag and openssl.txt are left out.
+excluded_files='start-server.sh start-server.bat openssl.txt'
+excluded_flags='-DOPENSSL_USE_STATIC_LIBS=TRUE'
 # CUTLASS is compiled only into the CUDA build of libstable-diffusion.so, which
 # the cuda job clones separately with every submodule.
 excluded_subs='thirdparty/cutlass'
@@ -102,7 +109,7 @@ else
         [ -z "$lines" ] || printf '  %s\n' "$lines"
     else
         up=$(printf '%s' "$lines" | grep -oE -- "-D[A-Za-z0-9_]+=[^[:space:]]+" \
-            | tr -d "'\"" | normalise "")
+            | tr -d "'\"" | normalise "$excluded_flags")
         here=$(printf '%s' "$our_flags" | tr -d "'\"" | normalise "")
         report "flags" "$(difference "$up" "$here")" "$(difference "$here" "$up")"
     fi

@@ -180,7 +180,8 @@ Version: ${version}
 Architecture: amd64
 Maintainer: li-ruijie <1547237+li-ruijie@users.noreply.github.com>
 Homepage: https://github.com/leejet/stable-diffusion.cpp
-Depends: libc6 (>= 2.38), libstdc++6 (>= 13.1), libgcc-s1, libgomp1
+Depends: libc6 (>= 2.38), libstdc++6 (>= 13.1), libgcc-s1, libgomp1, libssl3t64
+Recommends: ca-certificates
 Installed-Size: ${installed_size}
 Section: misc
 Priority: optional
@@ -198,8 +199,11 @@ Description: stable-diffusion.cpp, diffusion model inference in C/C++
  .
  Models are not included and are not downloaded at install time. They run to
  several gigabytes and come from more than one hub, so fetching them is left
- to the user. The huggingface-cli package in this repository covers the
- Hugging Face half.
+ to the user. sd-cli and sd-server can download over HTTPS the model files a
+ DGL script declares with a URL and a SHA-256 digest, through the system
+ OpenSSL, verifying certificates against the store that ca-certificates
+ provides. The huggingface-cli package in this repository covers the Hugging
+ Face half.
  .
  Install sd-cpp-cuda or sd-cpp-vulkan alongside this package to add GPU
  acceleration. Both may be installed together. A backend whose loader or
