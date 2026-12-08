@@ -50,6 +50,11 @@ None are included and none are downloaded at install time. They run to several g
 from more than one hub, so fetching them is left to the user. The `huggingface-cli` package in the
 same APT repository covers the Hugging Face half.
 
+`sd-cli` and `sd-server` can also download the model files a DGL script declares with a URL and a
+SHA-256 digest, over HTTPS through the system OpenSSL. Certificates are verified against the store
+that `ca-certificates` provides, which apt installs as a recommendation. If you install with
+`--no-install-recommends`, install `ca-certificates` as well, or set `SSL_CERT_FILE` to a CA bundle.
+
 ## Building
 
 The whole build runs in GitHub Actions, weekly on Sunday at 09:00 UTC and on demand. Two compiles
@@ -57,7 +62,9 @@ run side by side, both in Ubuntu 24.04 containers at the upstream release tag.
 
 - One compile uses upstream's own Linux Vulkan configuration, web interface included, and the base
   and Vulkan packages divide its output between them. Its `libstable-diffusion.so` carries Vulkan
-  kernels, which register nothing without a Vulkan device.
+  kernels, which register nothing without a Vulkan device. It departs from upstream in one respect.
+  Upstream links OpenSSL statically, while `sd-cli` and `sd-server` here link Debian's
+  `libssl3t64`, so OpenSSL security updates reach them without a rebuild.
 - The other compiles the CUDA backend and a CUDA build of `libstable-diffusion.so`.
 
 Upstream publishes prebuilt Linux archives, and until November 2026 the base and Vulkan packages
@@ -87,6 +94,9 @@ from its own submodules into the shared libraries `sd-cpp` ships. Those texts sh
 they can never drift from the build they describe. The CUDA build of the library also compiles in
 CUTLASS, under BSD-3-Clause, and SageAttention, under Apache-2.0, and `sd-cpp-cuda` ships both
 texts at `/usr/share/doc/sd-cpp-cuda/`, taken from the source tree it was built from.
+
+OpenSSL is not bundled. `sd-cli` and `sd-server` link the system library, which Debian's
+`libssl3t64` package installs with its own copyright file, so `sd-cpp` ships no OpenSSL text.
 
 ## Tests
 
