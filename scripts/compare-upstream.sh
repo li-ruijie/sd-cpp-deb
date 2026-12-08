@@ -77,8 +77,11 @@ report "files" "$(difference "$up" "$here")" "$(difference "$here" "$up")"
 
 # Flags. The job block runs from its own key to the next key at the same
 # indentation, and the configure line is the one invoking "cmake .." rather
-# than "cmake --build". Quotes are removed from both sides, since upstream
-# quotes '$ORIGIN' for its shell and the variable here holds it bare.
+# than "cmake --build". Lines continued with a backslash are joined first, since
+# from master-1203 upstream carries part of its flags on a continuation line,
+# which a reader of the cmake line alone reported as identical. Quotes are
+# removed from both sides, since upstream quotes '$ORIGIN' for its shell and the
+# variable here holds it bare.
 workflow="$tree/.github/workflows/build.yml"
 if [ ! -f "$workflow" ]; then
     status=1
@@ -86,7 +89,11 @@ if [ ! -f "$workflow" ]; then
 else
     lines=$(awk '/^  ubuntu-latest-cmake-vulkan:[[:space:]]*$/ { on = 1; next }
                  on && /^  [^[:space:]#][^:]*:[[:space:]]*$/ { on = 0 }
-                 on && /cmake[[:space:]]+\.\./' "$workflow")
+                 !on { next }
+                 { joined = joined $0 }
+                 /\\[[:space:]]*$/ { sub(/\\[[:space:]]*$/, " ", joined); next }
+                 joined ~ /cmake[[:space:]]+\.\./ { print joined }
+                 { joined = "" }' "$workflow")
     count=$(printf '%s' "$lines" | grep -c . || true)
     if [ "$count" -ne 1 ]; then
         status=1

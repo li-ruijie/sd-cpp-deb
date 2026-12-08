@@ -113,6 +113,22 @@ run "a flag only this build sets fails" 1 "$work/ours.zip" "$work/upstream.zip" 
     "$flags -DEXTRA=ON"
 names "it names that flag" "-DEXTRA=ON"
 
+# Upstream split its configure line with a backslash from master-1203, and a
+# reader that kept only the line invoking cmake reported the flags on the
+# continuation as identical.
+split_run="          mkdir build
+          cd build
+          cmake .. -DSD_BUILD_SHARED_LIBS=ON -DSD_VULKAN=ON \\
+            -DGGML_NATIVE=OFF -DCMAKE_INSTALL_RPATH='\$ORIGIN'
+          cmake --build . --config Release"
+tree_of "$work/split" "$split_run" ggml examples/server/frontend thirdparty/libwebp
+run "a configure line split by a backslash passes" 0 "$work/ours.zip" "$work/upstream.zip" "$work/split"
+tree_of "$work/splitnew" "${split_run/-DGGML_NATIVE=OFF/-DGGML_NATIVE=OFF -DSD_NEW_FEATURE=ON}" \
+    ggml examples/server/frontend thirdparty/libwebp
+run "a flag only upstream sets on a continuation line fails" 1 \
+    "$work/ours.zip" "$work/upstream.zip" "$work/splitnew"
+names "it names the flag on the continuation line" "-DSD_NEW_FEATURE=ON"
+
 tree_of "$work/nojob" "          echo no configure line here" ggml
 run "a Vulkan job with no configure line fails" 1 "$work/ours.zip" "$work/upstream.zip" "$work/nojob" \
     "$flags" ggml
